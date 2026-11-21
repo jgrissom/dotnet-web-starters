@@ -11,7 +11,7 @@
 //  names the API reads. Your browser is where you watch it work. Do both.
 //
 //  Same rules as weeks 7–13: everything runs against an in-memory database,
-//  so no wifi and no SQL Server, and 5/5 still doesn't prove your connection
+//  so no wifi and no SQL Server, and 4/4 still doesn't prove your connection
 //  string works.
 // ═══════════════════════════════════════════════════════════════════
 using System.Net;
@@ -267,53 +267,6 @@ public class JsChecks : IClassFixture<RegistryApp>
             + $"back came back {(int)after.StatusCode}. Week 13's API should answer 204, then 404.");
     }
 
-    // ── 5 ─────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void Check5_TheChecksRunOnEveryPush()
-    {
-        var root = LabRoot();
-        Assert.True(root != null, "I couldn't find the folder holding both Cryptids.Web and Cryptids.Checks.");
-
-        var folder = Path.Combine(root!, ".github", "workflows");
-        var files = Directory.Exists(folder)
-            ? Directory.GetFiles(folder).Where(f => f.EndsWith(".yml") || f.EndsWith(".yaml")).ToList()
-            : new List<string>();
-        Assert.True(files.Count > 0,
-            $"there's no workflow in {Path.GetFileName(root)}/.github/workflows/. Task 5 creates "
-            + ".github/workflows/checks.yml in the folder that holds both projects — the same folder "
-            + "you run dotnet test from. Watch the dot at the start of .github.");
-
-        var problems = new List<string>();
-        foreach (var file in files)
-        {
-            var yaml = File.ReadAllText(file);
-            var name = Path.GetFileName(file);
-            var inline = Regex.IsMatch(yaml, @"^\s*on\s*:\s*\[[^\]]*\bpush\b[^\]]*\bpull_request\b|^\s*on\s*:\s*\[[^\]]*\bpull_request\b[^\]]*\bpush\b", RegexOptions.Multiline);
-            if (!inline && (!Regex.IsMatch(yaml, @"^\s*push\s*:", RegexOptions.Multiline)
-                || !Regex.IsMatch(yaml, @"^\s*pull_request\s*:", RegexOptions.Multiline)))
-            {
-                problems.Add($"{name} doesn't run on both push and pull_request");
-                continue;
-            }
-            if (!Regex.IsMatch(yaml, @"actions/setup-dotnet@") || !Regex.IsMatch(yaml, @"dotnet-version\s*:\s*['""]?10\."))
-            {
-                problems.Add($"{name} doesn't install .NET 10 with actions/setup-dotnet");
-                continue;
-            }
-            if (!Regex.IsMatch(yaml, @"dotnet\s+test\s+Cryptids\.Checks"))
-            {
-                problems.Add($"{name} never runs dotnet test Cryptids.Checks");
-                continue;
-            }
-            return;     // one good workflow is enough
-        }
-
-        Assert.Fail(string.Join("; and ", problems) + ". Task 5's checks.yml has all three. A tab "
-            + "instead of spaces, or a step indented differently from the one above it, also stops "
-            + "GitHub reading the file.");
-    }
-
     // ── reading a page and its scripts ────────────────────────────────────
 
     private sealed record Script(string Path, string Source);
@@ -392,21 +345,6 @@ public class JsChecks : IClassFixture<RegistryApp>
             }
         }
         return counts;
-    }
-
-    // The folder holding both projects: where dotnet test runs, and where a
-    // repository pushed to GitHub has its root.
-    private static string? LabRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-        {
-            if (Directory.Exists(Path.Combine(dir.FullName, "Cryptids.Web"))
-                && Directory.Exists(Path.Combine(dir.FullName, "Cryptids.Checks")))
-            {
-                return dir.FullName;
-            }
-        }
-        return null;
     }
 
     // ── a curator, on an app restarted after they joined ──────────────────

@@ -17,7 +17,7 @@ Everything else for the week — lecture notes, homework, slides — is in the s
 
 This is week 13's finished Registry: the archive answers in JSON at `/api/cryptids`, anyone can file a report with a POST to `/api/sightings`, only a curator can change the archive, and `wwwroot/api-tester.html` sends any request from your browser.
 
-**Nothing in it is new.** Tonight's work is two views, two new files in `wwwroot/js`, and a workflow file — no C#, and no migration.
+**Nothing in it is new.** Tonight's work is two views and two new files in `wwwroot/js` — no C#, and no migration.
 
 If your own week-13 lab never got to five checks, you are **not** behind — check 1 passes before you touch anything.
 
