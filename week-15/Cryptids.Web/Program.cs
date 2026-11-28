@@ -33,7 +33,10 @@ if (!app.Environment.IsDevelopment())
 }
 // A wrong id, or a URL nobody recognizes, used to be a blank browser page.
 // This re-runs the request through /Home/Missing and keeps the 404 status.
-app.UseStatusCodePagesWithReExecute("/Home/Missing");
+// Week 13: pages only. Under /api, a status is the whole answer, and a page
+// of HTML in the body is no use to a program.
+app.UseWhen(context => !context.Request.Path.StartsWithSegments("/api"), pages =>
+    pages.UseStatusCodePagesWithReExecute("/Home/Missing"));
 
 app.UseRouting();
 
@@ -47,6 +50,10 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
+// Week 13: a minimal API endpoint. The same kind of answer as a controller
+// action, in one statement, with no class around it.
+app.MapGet("/api/cryptids/count", async (CryptidContext db) =>
+    new { count = await db.Cryptids.CountAsync() });
 
 app.Run();
 

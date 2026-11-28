@@ -15,8 +15,8 @@ Everything else for the week — lecture notes, homework, slides — is in the s
 
 ## What's already done for you
 
-This is week 12's finished Registry: a Curator role on the archive's writes, a seeder that reads `Admin:Email`, an AccessDenied page, and the buttons hidden from everyone but a curator. Reports stay public.
+This is week 14's finished Registry: the API, 👀 Quick look, the report form on a creature's page and 🗑️ Close the file, on top of a Curator role on the archive's writes and a seeder that reads `Admin:Email`. Reports stay public.
 
-**The migrations are the same as week 12's, so there is no database drop this week** — your database, your account and your curator role carry over.
+**The migrations are the same as week 14's, so there is no database drop this week** — your database, your account and your curator role carry over.
 
-If your own week-12 lab never got to five checks, you are **not** behind — check 1 passes before you touch anything.
+If your own week-14 lab never got to four checks, you are **not** behind — check 1 passes before you touch anything.

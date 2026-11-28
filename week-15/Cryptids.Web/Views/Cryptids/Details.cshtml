@@ -39,26 +39,37 @@
 
 <h2 class="h4 mt-5">The accounts</h2>
 
-@if (Model.Sightings.Count > 0)
-{
-    <div class="list-group mb-4">
-        @foreach (var sighting in Model.Sightings)
-        {
-            <div class="list-group-item">
-                <div class="d-flex justify-content-between">
-                    <strong>@sighting.Witness</strong>
-                    <span class="text-muted small">@sighting.SeenOn.ToString("MMMM d, yyyy")</span>
-                </div>
-                <div class="text-muted small mb-2">@sighting.Location</div>
-                <p class="mb-0">@sighting.Account</p>
+@* Week 14: always drawn, even empty, so the script has somewhere to put a new report. *@
+<div id="accounts" class="list-group mb-4">
+    @foreach (var sighting in Model.Sightings)
+    {
+        <div class="list-group-item">
+            <div class="d-flex justify-content-between">
+                <strong>@sighting.Witness</strong>
+                <span class="text-muted small">@sighting.SeenOn.ToString("MMMM d, yyyy")</span>
             </div>
-        }
-    </div>
-}
-else
+            <div class="text-muted small mb-2">@sighting.Location</div>
+            <p class="mb-0">@sighting.Account</p>
+        </div>
+    }
+</div>
+@if (Model.Sightings.Count == 0)
 {
-    <p class="text-muted">Nothing on file. Nobody has reported this one yet.</p>
+    <p id="no-accounts" class="text-muted">Nothing on file. Nobody has reported this one yet.</p>
 }
+
+<h2 class="h5 mt-4">File a report without leaving the page</h2>
+<form id="report-form" class="mb-2">
+    <input type="hidden" name="cryptidId" value="@Model.Id" />
+    <div class="row g-2">
+        <div class="col-md-4"><input name="witness" class="form-control" placeholder="Your name" /></div>
+        <div class="col-md-5"><input name="location" class="form-control" placeholder="Where you saw it" /></div>
+        <div class="col-md-3"><input name="seenOn" type="date" class="form-control" /></div>
+        <div class="col-12"><textarea name="account" class="form-control" rows="2" placeholder="What you saw"></textarea></div>
+        <div class="col-12"><button class="btn btn-primary">👁️ File it</button></div>
+    </div>
+</form>
+<ul id="report-errors" class="text-danger small mb-4"></ul>
 
 <p>
     <a asp-controller="Sightings" asp-action="Create" asp-route-cryptidId="@Model.Id" class="btn btn-primary">
@@ -70,4 +81,5 @@ else
     <script>
         console.log("Cryptid file loaded: @Model.Name");
     </script>
+    <script src="~/js/report.js"></script>
 }

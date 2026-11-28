@@ -11,11 +11,25 @@
     <a asp-action="Create" class="btn btn-primary mb-4">＋ Open a new file</a>
 }
 
-<div class="row row-cols-1 row-cols-md-3 g-4">
+<div id="archive" class="row row-cols-1 row-cols-md-3 g-4">
     @foreach (var cryptid in Model)
     {
-        <div class="col">
-            <partial name="_CryptidCard" model="cryptid" />
+        <div class="col d-flex flex-column" data-id="@cryptid.Id">
+            <div class="flex-grow-1">
+                <partial name="_CryptidCard" model="cryptid" />
+            </div>
+            <div>
+                <button type="button" class="btn btn-link px-0 quick-look">👀 Quick look</button>
+                @if (User.IsInRole("Curator"))
+                {
+                    <button type="button" class="btn btn-link text-danger close-file">🗑️ Close the file</button>
+                }
+            </div>
+            <ul class="reports list-unstyled small"></ul>
         </div>
     }
 </div>
+
+@section Scripts {
+    <script src="~/js/archive.js"></script>
+}
