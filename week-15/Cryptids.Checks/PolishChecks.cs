@@ -5,10 +5,11 @@
 //  Your job is turning ❌ into ✅ by editing Cryptids.Web — never this file.
 //
 //  This week the Registry gets easier to use: a message after every change,
-//  a search box and a filter, a list that comes in pages, and a service that
-//  holds the queries two controllers need.
+//  a search box and a filter, a list that comes in pages, a service that
+//  holds the queries two controllers need, and a toast when a script changes
+//  something without a reload.
 //  Same rules as weeks 7–12: everything runs against an in-memory database,
-//  so no wifi and no SQL Server, and 5/5 still doesn't prove your connection
+//  so no wifi and no SQL Server, and 6/6 still doesn't prove your connection
 //  string works.
 //
 //  ⚠️ One difference from your browser: the in-memory database matches
@@ -349,6 +350,53 @@ public class PolishChecks
         }
     }
 
+    // ── 6 ─────────────────────────────────────────────────────────────────
+    //  This one reads your scripts rather than running them: there's no
+    //  browser here, so it can't watch a toast appear. It checks the pieces
+    //  are where task 6 puts them, in the order that makes them work.
+
+    [Fact]
+    public async Task Check6_AChangeWithoutAReloadSaysSoToo()
+    {
+        await using var app = Fresh();
+        var client = app.NewClient();
+
+        var list = await Html(client, "/Cryptids");
+        var details = await Html(client, "/Cryptids/Details/2");
+        foreach (var (page, html) in new[] { ("/Cryptids", list), ("/Cryptids/Details/2", details) })
+        {
+            Assert.True(Regex.IsMatch(html, @"<div\b(?=[^>]*\bid=""toast"")(?=[^>]*\bclass=""[^""]*\btoast\b)[^>]*>", RegexOptions.IgnoreCase),
+                $"{page} has no <div id=\"toast\" class=\"toast …\">. Task 6 puts the toast in "
+                + "Views/Shared/_Layout.cshtml, just above the <footer>, so every page has one.");
+        }
+
+        var site = await Html(client, "/js/site.js");
+        Assert.True(Regex.IsMatch(site, @"\bshowToast\s*=|\bfunction\s+showToast\b"),
+            "wwwroot/js/site.js has no showToast. Task 6 writes it there, because every page loads site.js, "
+            + "so archive.js and report.js can both call it.");
+        Assert.True(site.Contains("bootstrap.Toast", StringComparison.Ordinal),
+            "showToast never hands the toast to Bootstrap, so nothing would appear. Its last line is "
+            + "bootstrap.Toast.getOrCreateInstance(toast).show();");
+
+        var archive = await ScriptDefining(client, list, "closeFile", "/Cryptids");
+        var closeFile = archive.IndexOf("closeFile", StringComparison.Ordinal);
+        var removed = archive.IndexOf(".remove()", closeFile, StringComparison.Ordinal);
+        Assert.True(removed > 0,
+            "closeFile never takes the card off the page, so there's nothing to say yet. That's week 14's "
+            + "card.remove(), inside if (check.status === 404).");
+        Assert.True(archive.IndexOf("showToast(", removed, StringComparison.Ordinal) > 0,
+            "closeFile never calls showToast after card.remove(). Task 6 adds "
+            + "showToast(`The file on ${name} is closed.`) just below it, inside the same if, so the "
+            + "message only appears once the creature is really gone.");
+
+        var report = await ScriptDefining(client, details, "/api/sightings", "/Cryptids/Details/2");
+        var filed = report.IndexOf("201", StringComparison.Ordinal);
+        Assert.True(filed > 0 && report.IndexOf("showToast(", filed, StringComparison.Ordinal) > 0,
+            "report.js never calls showToast after the API says 201. Task 6 adds "
+            + "showToast(`Your report on ${cryptid.name} is filed. Thank you.`) at the very end of the "
+            + "submit handler, after form.reset().");
+    }
+
     // ── a curator, the way the Registry gets one ──────────────────────────
     //
     // Join with an email, then start the app AGAIN with Admin:Email set to it,
@@ -406,6 +454,25 @@ public class PolishChecks
 
     private static async Task<string> Html(HttpClient client, string url) =>
         await (await client.GetAsync(url)).Content.ReadAsStringAsync();
+
+    // The source of whichever script under /js/ that this page loads contains
+    // marker. site.js is left out: every page loads it.
+    private static async Task<string> ScriptDefining(HttpClient client, string html, string marker, string page)
+    {
+        var paths = Regex.Matches(html, @"<script\b[^>]*\bsrc\s*=\s*""([^""]+)""", RegexOptions.IgnoreCase)
+            .Select(m => m.Groups[1].Value.Split('?')[0])
+            .Where(p => p.StartsWith("/js/", StringComparison.OrdinalIgnoreCase)
+                     && !p.Equals("/js/site.js", StringComparison.OrdinalIgnoreCase))
+            .Distinct();
+        foreach (var path in paths)
+        {
+            var source = await Html(client, path);
+            if (source.Contains(marker, StringComparison.Ordinal)) return source;
+        }
+        Assert.Fail($"{page} loads no script with {marker} in it. That's week 14's work, and this starter "
+            + "has it: check the @section Scripts line at the bottom of the view is still there.");
+        return "";
+    }
 
     private static async Task<string> Follow(HttpClient client, HttpResponseMessage redirect) =>
         await Html(client, redirect.Headers.Location?.ToString() ?? "/");
