@@ -3,7 +3,7 @@ using Xunit.Sdk;
 
 // Without this the runner reports checks in whatever order they finished — 1, 5,
 // 3, 2, 4 — so the list stops reading as the sequence of tasks the lab asks
-// you to work through. Check1..Check6 then sorts into task order on its own.
+// you to work through. Check1..Check5 then sorts into task order on its own.
 [assembly: TestCaseOrderer("Cryptids.Checks.ByCheckNumber", "Cryptids.Checks")]
 
 namespace Cryptids.Checks;

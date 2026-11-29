@@ -5,11 +5,10 @@
 //  Your job is turning ❌ into ✅ by editing Cryptids.Web — never this file.
 //
 //  This week the Registry gets easier to use: a message after every change,
-//  a search box and a filter, a list that comes in pages, a service that
-//  holds the queries two controllers need, and a toast when a script changes
-//  something without a reload.
+//  a search box and a filter, a list that comes in pages, and a toast when
+//  a script changes something without a reload.
 //  Same rules as weeks 7–12: everything runs against an in-memory database,
-//  so no wifi and no SQL Server, and 6/6 still doesn't prove your connection
+//  so no wifi and no SQL Server, and 5/5 still doesn't prove your connection
 //  string works.
 //
 //  ⚠️ One difference from your browser: the in-memory database matches
@@ -18,7 +17,6 @@
 // ═══════════════════════════════════════════════════════════════════
 using System.Collections.Concurrent;
 using System.Net;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -53,10 +51,8 @@ public class PolishChecks
             var response = await client.GetAsync(url);
             Assert.True(response.IsSuccessStatusCode,
                 $"GET {url} should return 200 — this one passes before you touch anything. It's "
-                + "week 12's finished Registry: the list, a creature's page, the report form, and the "
-                + "Join and Sign in pages. If it's red, something in Cryptids.Web got broken; undo it. "
-                + "On task 5 and every check went red at once? The app can't build ICryptidService: "
-                + "read check 5's message.");
+                + "week 14's finished Registry: the list, a creature's page, the report form, and the "
+                + "Join and Sign in pages. If it's red, something in Cryptids.Web got broken; undo it.");
         }
 
         await using var curator = await Curator();
@@ -248,115 +244,12 @@ public class PolishChecks
     }
 
     // ── 5 ─────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Check5_TheQueriesLiveInAService()
-    {
-        var web = typeof(Program).Assembly;
-        var service = web.GetType("Cryptids.Web.Services.ICryptidService");
-        Assert.True(service is { IsInterface: true },
-            "there's no interface called ICryptidService in Cryptids.Web.Services. Task 5 creates "
-            + "it, in Services/ICryptidService.cs.");
-
-        var implementation = web.GetTypes().FirstOrDefault(t => service!.IsAssignableFrom(t) && t.IsClass && !t.IsAbstract);
-        Assert.True(implementation != null,
-            "nothing implements ICryptidService yet. Task 5's CryptidService does.");
-
-        foreach (var name in new[] { "CryptidsController", "HomeController" })
-        {
-            var parameters = web.GetType("Cryptids.Web.Controllers." + name)!
-                .GetConstructors().SelectMany(c => c.GetParameters()).Select(p => p.ParameterType).ToList();
-            Assert.True(parameters.Contains(service!),
-                $"{name}'s constructor doesn't ask for ICryptidService. Ask for the interface, not "
-                + "the class: that's what lets Program.cs decide which class it gets.");
-        }
-
-        var home = web.GetType("Cryptids.Web.Controllers.HomeController")!.GetConstructors()
-            .SelectMany(c => c.GetParameters()).Select(p => p.ParameterType);
-        Assert.False(home.Any(t => typeof(DbContext).IsAssignableFrom(t)),
-            "HomeController still asks for the context. Its one query moves into the service, and "
-            + "then the context has no business being there. The demo never did this one.");
-
-        // Reading the code proves nothing, so watch it: wrap whatever is registered
-        // in a recorder, load the two pages, and see whether the service was called.
-        ServiceLifetime? lifetime = null;
-        Recorder.Calls.Clear();
-        await using var app = Fresh();
-        await using var watched = app.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
-        {
-            var registered = services.LastOrDefault(d => d.ServiceType == service);
-            lifetime = registered?.Lifetime;
-            if (registered?.ImplementationType == null)
-            {
-                return;
-            }
-
-            var real = registered.ImplementationType;
-            services.Remove(registered);
-            services.AddScoped(real);
-            services.Add(new ServiceDescriptor(service!, provider => Recorder.Wrap(service!, provider.GetRequiredService(real)), registered.Lifetime));
-        }));
-
-        var client = watched.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var list = await client.GetAsync("/Cryptids");
-
-        Assert.True(lifetime != null,
-            "nothing is registered for ICryptidService. Program.cs needs "
-            + "builder.Services.AddScoped<ICryptidService, CryptidService>(), above builder.Build().");
-        Assert.True(lifetime == ServiceLifetime.Scoped,
-            $"ICryptidService is registered as {lifetime}. It holds the context, and the context "
-            + "lives for one request, so AddScoped is the one that fits.");
-        Assert.True(list.IsSuccessStatusCode, $"/Cryptids came back {(int)list.StatusCode}.");
-        Assert.True(Recorder.Calls.Count > 0,
-            "/Cryptids loaded and never called ICryptidService. The action should ask the service "
-            + "for its list, with the query gone from the controller.");
-
-        var before = Recorder.Calls.Count;
-        var page = await client.GetAsync("/");
-        Assert.True(page.IsSuccessStatusCode, $"/ came back {(int)page.StatusCode}.");
-        Assert.True(Recorder.Calls.Count > before,
-            "the home page loaded and never called ICryptidService. The featured creature comes "
-            + "from the service too.");
-    }
-
-    // Stands in for the student's service, calls the real one, and writes down
-    // that it was called.
-    public class Recorder : DispatchProxy
-    {
-        public static readonly ConcurrentBag<string> Calls = new();
-        private object _target = null!;
-
-        public static object Wrap(Type service, object target)
-        {
-            var proxy = typeof(DispatchProxy)
-                .GetMethods().First(m => m.Name == nameof(DispatchProxy.Create) && m.IsGenericMethod)
-                .MakeGenericMethod(service, typeof(Recorder))
-                .Invoke(null, null)!;
-            ((Recorder)proxy)._target = target;
-            return proxy;
-        }
-
-        protected override object? Invoke(MethodInfo? method, object?[]? args)
-        {
-            Calls.Add(method!.Name);
-            try
-            {
-                return method.Invoke(_target, args);
-            }
-            catch (TargetInvocationException e) when (e.InnerException != null)
-            {
-                throw e.InnerException;
-            }
-        }
-    }
-
-    // ── 6 ─────────────────────────────────────────────────────────────────
     //  This one reads your scripts rather than running them: there's no
     //  browser here, so it can't watch a toast appear. It checks the pieces
-    //  are where task 6 puts them, in the order that makes them work.
+    //  are where task 5 puts them, in the order that makes them work.
 
     [Fact]
-    public async Task Check6_AChangeWithoutAReloadSaysSoToo()
+    public async Task Check5_AChangeWithoutAReloadSaysSoToo()
     {
         await using var app = Fresh();
         var client = app.NewClient();
@@ -366,13 +259,13 @@ public class PolishChecks
         foreach (var (page, html) in new[] { ("/Cryptids", list), ("/Cryptids/Details/2", details) })
         {
             Assert.True(Regex.IsMatch(html, @"<div\b(?=[^>]*\bid=""toast"")(?=[^>]*\bclass=""[^""]*\btoast\b)[^>]*>", RegexOptions.IgnoreCase),
-                $"{page} has no <div id=\"toast\" class=\"toast …\">. Task 6 puts the toast in "
+                $"{page} has no <div id=\"toast\" class=\"toast …\">. Task 5 puts the toast in "
                 + "Views/Shared/_Layout.cshtml, just above the <footer>, so every page has one.");
         }
 
         var site = await Html(client, "/js/site.js");
         Assert.True(Regex.IsMatch(site, @"\bshowToast\s*=|\bfunction\s+showToast\b"),
-            "wwwroot/js/site.js has no showToast. Task 6 writes it there, because every page loads site.js, "
+            "wwwroot/js/site.js has no showToast. Task 5 writes it there, because every page loads site.js, "
             + "so archive.js and report.js can both call it.");
         Assert.True(site.Contains("bootstrap.Toast", StringComparison.Ordinal),
             "showToast never hands the toast to Bootstrap, so nothing would appear. Its last line is "
@@ -385,14 +278,14 @@ public class PolishChecks
             "closeFile never takes the card off the page, so there's nothing to say yet. That's week 14's "
             + "card.remove(), inside if (check.status === 404).");
         Assert.True(archive.IndexOf("showToast(", removed, StringComparison.Ordinal) > 0,
-            "closeFile never calls showToast after card.remove(). Task 6 adds "
+            "closeFile never calls showToast after card.remove(). Task 5 adds "
             + "showToast(`The file on ${name} is closed.`) just below it, inside the same if, so the "
             + "message only appears once the creature is really gone.");
 
         var report = await ScriptDefining(client, details, "/api/sightings", "/Cryptids/Details/2");
         var filed = report.IndexOf("201", StringComparison.Ordinal);
         Assert.True(filed > 0 && report.IndexOf("showToast(", filed, StringComparison.Ordinal) > 0,
-            "report.js never calls showToast after the API says 201. Task 6 adds "
+            "report.js never calls showToast after the API says 201. Task 5 adds "
             + "showToast(`Your report on ${cryptid.name} is filed. Thank you.`) at the very end of the "
             + "submit handler, after form.reset().");
     }
