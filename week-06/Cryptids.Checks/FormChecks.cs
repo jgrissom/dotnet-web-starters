@@ -69,13 +69,13 @@ public class FormChecks : IClassFixture<WebApplicationFactory<Program>>
         Prop(prop).GetCustomAttribute<T>() != null;
 
     // Fills your form in and submits it, carrying the antiforgery token the way
-    // a browser does. Fails with a pointer to task 3 if the page isn't there yet.
+    // a browser does. Fails with a pointer to task 2 if the page isn't there yet.
     private async Task<HttpResponseMessage> SubmitForm(Dictionary<string, string> fields)
     {
         var page = await _client.GetAsync(Create);
         Assert.True(page.IsSuccessStatusCode,
             $"GET {Create} returned {(int)page.StatusCode} — I can't submit a form that isn't "
-            + "there yet. Task 3 builds the page; this check is task 4 or later.");
+            + "there yet. Task 2 builds the page; this check is task 4 or later.");
 
         var html = await page.Content.ReadAsStringAsync();
         var token = AntiForgeryToken(html);
@@ -96,40 +96,8 @@ public class FormChecks : IClassFixture<WebApplicationFactory<Program>>
         }
     }
 
-    [Fact] // Task 2: the rules live on the model, as data annotations
-    public async Task Check2_TheModelCarriesItsRules()
-    {
-        await Task.CompletedTask;
-
-        Assert.True(Has<RequiredAttribute>("Name"),
-            "Cryptid.Name has no [Required] attribute. The rules for a field belong on the "
-            + "model, in Models/Cryptid.cs — that's the one place both the form and the "
-            + "controller can see them.");
-
-        Assert.True(Has<StringLengthAttribute>("Name"),
-            "Cryptid.Name has no [StringLength] attribute. Add [StringLength(60, MinimumLength = 2)] "
-            + "so a name can't be one stray character or a paragraph.");
-
-        Assert.True(Has<RequiredAttribute>("Region"),
-            "Cryptid.Region has no [Required] attribute. A report with no region isn't a report.");
-
-        Assert.True(Has<RangeAttribute>("FirstSighting"),
-            "Cryptid.FirstSighting has no [Range] attribute. Add [Range(500, 2026)] — a first "
-            + "sighting in the year 40000 is a typo, and the model is where you say so.");
-
-        Assert.True(Has<RangeAttribute>("Sightings"),
-            "Cryptid.Sightings has no [Range] attribute. Add [Range(0, 100000)] — a negative "
-            + "number of reports is not a thing.");
-
-        var display = Prop("FirstSighting").GetCustomAttribute<DisplayAttribute>();
-        Assert.True(display?.Name == "First sighted",
-            "Cryptid.FirstSighting needs [Display(Name = \"First sighted\")]. Without it your form "
-            + $"labels the field \"FirstSighting\", which is a property name, not English. "
-            + $"(I found: {(display?.Name == null ? "no [Display] attribute" : $"\"{display.Name}\"")})");
-    }
-
-    [Fact] // Task 3: a real form, reachable from the registry
-    public async Task Check3_TheFormPageExists()
+    [Fact] // Task 2: a real form, reachable from the registry
+    public async Task Check2_TheFormPageExists()
     {
         var response = await _client.GetAsync(Create);
         Assert.True(response.IsSuccessStatusCode,
@@ -158,14 +126,52 @@ public class FormChecks : IClassFixture<WebApplicationFactory<Program>>
                 + $"asp-for=\"{field}\" writes that name for you.");
         }
 
-        Assert.True(html.Contains("First sighted"),
-            "the form doesn't show the label \"First sighted\" anywhere. That text comes from "
-            + "[Display(Name = \"First sighted\")] on the model, via <label asp-for=\"FirstSighting\">.");
-
         var index = await Html(Index);
         Assert.True(Regex.IsMatch(index, @"/Cryptids/Create", RegexOptions.IgnoreCase),
             "nothing on /Cryptids links to the form. Add a link or button to the top of "
             + "Views/Cryptids/Index.cshtml — a page nobody can reach is a page nobody uses.");
+    }
+
+    [Fact] // Task 3: the rules live on the model, as data annotations — and the form reads them
+    public async Task Check3_TheModelCarriesItsRules()
+    {
+        Assert.True(Has<RequiredAttribute>("Name"),
+            "Cryptid.Name has no [Required] attribute. The rules for a field belong on the "
+            + "model, in Models/Cryptid.cs — that's the one place both the form and the "
+            + "controller can see them.");
+
+        Assert.True(Has<StringLengthAttribute>("Name"),
+            "Cryptid.Name has no [StringLength] attribute. Add [StringLength(60, MinimumLength = 2)] "
+            + "so a name can't be one stray character or a paragraph.");
+
+        Assert.True(Has<RequiredAttribute>("Region"),
+            "Cryptid.Region has no [Required] attribute. A report with no region isn't a report.");
+
+        Assert.True(Has<RangeAttribute>("FirstSighting"),
+            "Cryptid.FirstSighting has no [Range] attribute. Add [Range(500, 2026)] — a first "
+            + "sighting in the year 40000 is a typo, and the model is where you say so.");
+
+        Assert.True(Has<RangeAttribute>("Sightings"),
+            "Cryptid.Sightings has no [Range] attribute. Add [Range(0, 100000)] — a negative "
+            + "number of reports is not a thing.");
+
+        var display = Prop("FirstSighting").GetCustomAttribute<DisplayAttribute>();
+        Assert.True(display?.Name == "First sighted",
+            "Cryptid.FirstSighting needs [Display(Name = \"First sighted\")]. Without it your form "
+            + $"labels the field \"FirstSighting\", which is a property name, not English. "
+            + $"(I found: {(display?.Name == null ? "no [Display] attribute" : $"\"{display.Name}\"")})");
+
+        // The attribute is right. Now the other half: the form reads its label off the model.
+        var page = await _client.GetAsync(Create);
+        Assert.True(page.IsSuccessStatusCode,
+            $"the rules are on the model, but GET {Create} returned {(int)page.StatusCode} — there's "
+            + "no form to show them on yet. Task 2 builds the page.");
+
+        var html = await page.Content.ReadAsStringAsync();
+
+        Assert.True(html.Contains("First sighted"),
+            "the form doesn't show the label \"First sighted\" anywhere. That text comes from "
+            + "[Display(Name = \"First sighted\")] on the model, via <label asp-for=\"FirstSighting\">.");
     }
 
     [Fact] // Task 4: a good report gets filed, and the browser is sent somewhere sensible
@@ -204,7 +210,7 @@ public class FormChecks : IClassFixture<WebApplicationFactory<Program>>
                  + "again. Add the [HttpPost] Create(Cryptid cryptid) overload.",
             200 => " I got the form back with my data in it, which means ModelState.IsValid was "
                  + "false for a report that should be fine. Compare what I sent — first sighted "
-                 + "1936, 42 reports — against the [Range] limits you set in task 2.",
+                 + "1936, 42 reports — against the [Range] limits you set in task 3.",
             _ => "",
         };
 
@@ -295,7 +301,7 @@ public class FormChecks : IClassFixture<WebApplicationFactory<Program>>
         var page = await _client.GetAsync(Create);
         Assert.True(page.IsSuccessStatusCode,
             $"GET {Create} returned {(int)page.StatusCode} — there's no form to validate yet. "
-            + "Task 3 builds the page; this check is the last one.");
+            + "Task 2 builds the page; this check is the last one.");
 
         var html = await page.Content.ReadAsStringAsync();
 
@@ -322,6 +328,6 @@ public class FormChecks : IClassFixture<WebApplicationFactory<Program>>
             + "the browser-side validator reads, and they're the only ones that prove you wrote "
             + "a rule — data-val-required doesn't count, because ASP.NET marks every non-nullable "
             + "property required whether you ask it to or not. Add the [StringLength] and [Range] "
-            + "attributes from task 2 to Models/Cryptid.cs.");
+            + "attributes from task 3 to Models/Cryptid.cs.");
     }
 }
